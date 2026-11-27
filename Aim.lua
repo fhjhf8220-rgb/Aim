@@ -1,4 +1,4 @@
--- Delta Script: Распад (Оптимизированная версия без лагов)
+-- Delta Script: Распад (Финальная версия)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +9,8 @@ local Settings = {
     Aimbot = { Enabled = true, FOV = 150, Smoothness = 0.15 },
     ESP = { Enabled = true, ColorPlayer = Color3.fromRGB(255, 0, 0), ColorNPC = Color3.fromRGB(255, 255, 0) },
     Movement = { Speed = false, Fly = false },
-    FastTool = false
+    FastTool = false,
+    FastAnim = false
 }
 
 -- ================= МЕНЮ =================
@@ -19,7 +20,7 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = game:GetService("CoreGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 220, 0, 340)
+MainFrame.Size = UDim2.new(0, 220, 0, 380)
 MainFrame.Position = UDim2.new(0, 20, 0, 100)
 MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 MainFrame.BorderSizePixel = 0
@@ -88,63 +89,86 @@ FastToolBtn.MouseButton1Click:Connect(function()
     FastToolBtn.BackgroundColor3 = Settings.FastTool and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
 end)
 
--- ================= КРУГ FOV =================
-local fovCircle = Drawing.new("Circle")
-fovCircle.Thickness = 1.5; fovCircle.Color = Color3.fromRGB(255, 255, 255); fovCircle.Filled = false; fovCircle.Visible = false; fovCircle.NumSides = 32
+local FastAnimBtn = createBtn("Ускор. анимации", 235, Settings.FastAnim)
+FastAnimBtn.MouseButton1Click:Connect(function()
+    Settings.FastAnim = not Settings.FastAnim
+    FastAnimBtn.Text = "Ускор. анимации: " .. (Settings.FastAnim and "ВКЛ" or "ВЫКЛ")
+    FastAnimBtn.BackgroundColor3 = Settings.FastAnim and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
+end)
 
--- ================= ОПТИМИЗИРОВАННЫЙ ПОИСК ЦЕЛЕЙ =================
+-- ================= КРУГ FOV (ПО ЦЕНТРУ) =================
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 1.5
+fovCircle.Color = Color3.fromRGB(255, 255, 255)
+fovCircle.Filled = false
+fovCircle.Visible = false
+fovCircle.NumSides = 64
+
+-- ================= БЫСТРАЯ АНИМАЦИЯ =================
+task.spawn(function()
+    while task.wait(0.5) do
+        if Settings.FastAnim and LocalPlayer.Character then
+            local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            local animator = hum and hum:FindFirstChildOfClass("Animator")
+            if animator then
+                for _, track in pairs(animator:GetPlayingAnimationTracks()) do
+                    track:AdjustSpeed(1.5)
+                end
+            end
+        end
+    end
+end)
+
+-- ================= FAST TOOL =================
+task.spawn(function()
+    while task.wait(0.05) do
+        if Settings.FastTool and LocalPlayer.Character then
+            local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            if tool then pcall(function() tool:Activate() end) end
+        end
+    end
+end)
+
+-- ================= ОПТИМИЗИРОВАННЫЙ ПОИСК =================
 local cachedTargets = {}
 local closestTargetPart = nil
 
--- Обновляем список целей 2 раза в секунду (вместо 60), чтобы не лагало
 task.spawn(function()
     while task.wait(0.5) do
         local newTargets = {}
-        
         -- Игроки
         for _, player in pairs(Players:GetPlayers()) do
             if player ~= LocalPlayer and player.Character then
                 local hum = player.Character:FindFirstChildOfClass("Humanoid")
-                if hum and hum.Health > 0 then
-                    table.insert(newTargets, player.Character)
-                end
+                if hum and hum.Health > 0 then table.insert(newTargets, player.Character) end
             end
         end
-        
-        -- НПС (только те, у кого есть Humanoid, чтобы не грузить память)
+        -- НПС
         local count = 0
         for _, obj in pairs(workspace:GetChildren()) do
-            if count > 100 then break end -- Защита от перегрузки
+            if count > 100 then break end
             if obj:IsA("Model") and obj ~= LocalPlayer.Character and Players:GetPlayerFromCharacter(obj) == nil then
                 local hum = obj:FindFirstChildOfClass("Humanoid")
-                if hum and hum.Health > 0 then
-                    table.insert(newTargets, obj)
-                    count = count + 1
-                end
+                if hum and hum.Health > 0 then table.insert(newTargets, obj) count = count + 1 end
             end
         end
-        
         cachedTargets = newTargets
     end
 end)
 
--- Функция поиска ближайшей цели (вызывается каждый кадр, но работает только с кэшем)
 local function updateClosestTarget()
     if not Settings.Aimbot.Enabled then closestTargetPart = nil; return end
-    
     local closest, shortestDist = nil, Settings.Aimbot.FOV
-    local mousePos = UserInputService:GetMouseLocation()
+    -- Берем центр экрана как точку прицела
+    local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
     
     for _, char in pairs(cachedTargets) do
         local part = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
         if part and part.Parent then
             local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
             if onScreen then
-                local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
-                if dist < shortestDist then
-                    shortestDist = dist
-                    closest = part
-                end
+                local dist = (Vector2.new(screenPos.X, screenPos.Y) - screenCenter).Magnitude
+                if dist < shortestDist then shortestDist = dist closest = part end
             end
         end
     end
@@ -153,26 +177,23 @@ end
 
 -- ================= ЦИКЛ ОБНОВЛЕНИЯ =================
 RunService.RenderStepped:Connect(function()
-    -- 1. Обновляем круг
+    -- Круг по центру экрана
     if Settings.Aimbot.Enabled then
-        local mousePos = UserInputService:GetMouseLocation()
-        fovCircle.Position = Vector2.new(mousePos.X, mousePos.Y)
+        fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
         fovCircle.Radius = Settings.Aimbot.FOV
         fovCircle.Visible = true
     else
         fovCircle.Visible = false
     end
     
-    -- 2. Ищем цель (из кэша)
     updateClosestTarget()
     
-    -- 3. Наводимся
     if closestTargetPart then
         local newCF = CFrame.new(Camera.CFrame.Position, closestTargetPart.Position)
         Camera.CFrame = Camera.CFrame:Lerp(newCF, Settings.Aimbot.Smoothness)
     end
     
-    -- 4. Полёт
+    -- Полёт
     if Settings.Movement.Fly and LocalPlayer.Character then
         local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
         local bv = hrp and hrp:FindFirstChild("FlyVelocity")
@@ -180,42 +201,20 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ================= ЛОГИКА FAST TOOL =================
-task.spawn(function()
-    while task.wait(0.2) do
-        if Settings.FastTool and LocalPlayer.Character then
-            local char = LocalPlayer.Character
-            for _, tool in pairs(char:GetChildren()) do
-                if tool:IsA("Tool") and tool:FindFirstChild("Cooldown") then tool.Cooldown.Value = 0 end
-            end
-            local backpack = LocalPlayer:FindFirstChild("Backpack")
-            if backpack then
-                for _, tool in pairs(backpack:GetChildren()) do
-                    if tool:IsA("Tool") and tool:FindFirstChild("Cooldown") then tool.Cooldown.Value = 0 end
-                end
-            end
-        end
-    end
-end)
-
--- ================= ВХ (ESP) - ОПТИМИЗИРОВАННОЕ =================
+-- ================= ВХ (ESP) =================
 local espObjects = {}
 
 local function createESP(char, isPlayer)
     if char == LocalPlayer.Character or espObjects[char] then return end
-    
     local box = Drawing.new("Square")
     box.Thickness = 1; box.Filled = false
     box.Color = isPlayer and Settings.ESP.ColorPlayer or Settings.ESP.ColorNPC
     box.Visible = false
-    
     local name = Drawing.new("Text")
     name.Size = 12; name.Center = true; name.Outline = true; name.Color = Color3.fromRGB(255, 255, 255); name.Visible = false
-    
     espObjects[char] = {box = box, name = name}
 end
 
--- Инициализация
 for _, player in pairs(Players:GetPlayers()) do
     if player ~= LocalPlayer and player.Character then createESP(player.Character, true) end
 end
@@ -223,7 +222,6 @@ for _, child in pairs(workspace:GetChildren()) do
     if child:IsA("Model") and child:FindFirstChild("Humanoid") then createESP(child, false) end
 end
 
--- Следим за новыми (упрощенно)
 Players.PlayerAdded:Connect(function(player)
     player.CharacterAdded:Connect(function(char) task.wait(1) createESP(char, true) end)
 end)
@@ -234,7 +232,6 @@ workspace.ChildAdded:Connect(function(child)
     end
 end)
 
--- Отрисовка (каждый кадр)
 RunService.RenderStepped:Connect(function()
     if not Settings.ESP.Enabled then
         for _, o in pairs(espObjects) do o.box.Visible = false; o.name.Visible = false end
@@ -245,7 +242,6 @@ RunService.RenderStepped:Connect(function()
         local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
         local hum = char:FindFirstChild("Humanoid")
         
-        -- Удаляем, если объект уничтожен или мертв
         if not head or not char.Parent or (hum and hum.Health <= 0) then
             o.box.Visible = false; o.name.Visible = false
             continue
@@ -256,7 +252,6 @@ RunService.RenderStepped:Connect(function()
             o.box.Size = Vector2.new(40, 40)
             o.box.Position = Vector2.new(pos.X - 20, pos.Y - 20)
             o.box.Visible = true
-            
             o.name.Text = char.Name
             o.name.Position = Vector2.new(pos.X, pos.Y - 25)
             o.name.Visible = true
