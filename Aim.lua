@@ -1,34 +1,30 @@
--- Delta Script: Aimbot + ESP с меню (Для телефона)
+-- Delta Script: Распад (Игроки + НПС) Aimbot + ESP
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
 
--- ================= НАСТРОЙКИ =================
 local Settings = {
     Aimbot = {
         Enabled = true,
-        FOV = 120,
-        Smoothness = 0.15,
-        TeamCheck = true,
-        Part = "Head",
+        FOV = 350,
+        Smoothness = 0.2,
     },
     ESP = {
         Enabled = true,
-        TeamCheck = true,
-        Color = Color3.fromRGB(255, 0, 0),
+        Color = Color3.fromRGB(255, 0, 0), -- Красный для врагов
     }
 }
 
--- ================= СОЗДАНИЕ МЕНЮ (GUI) =================
+-- ================= МЕНЮ =================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "DeltaMenu"
+ScreenGui.Name = "DecayMenu"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = game:GetService("CoreGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 220, 0, 260)
+MainFrame.Size = UDim2.new(0, 200, 0, 150)
 MainFrame.Position = UDim2.new(0, 20, 0, 100)
 MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
 MainFrame.BorderSizePixel = 0
@@ -36,154 +32,96 @@ MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 30)
-Title.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-Title.Text = "Delta Aimbot & WH"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.Font = Enum.Font.SourceSansBold
-Title.TextSize = 16
-Title.Parent = MainFrame
-
--- Кнопка Аимбота
 local AimbotBtn = Instance.new("TextButton")
-AimbotBtn.Size = UDim2.new(1, -20, 0, 30)
-AimbotBtn.Position = UDim2.new(0, 10, 0, 40)
+AimbotBtn.Size = UDim2.new(1, -20, 0, 40)
+AimbotBtn.Position = UDim2.new(0, 10, 0, 20)
 AimbotBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
-AimbotBtn.Text = "Aimbot: ON"
+AimbotBtn.Text = "Аим: ВКЛ"
 AimbotBtn.TextColor3 = Color3.new(1, 1, 1)
 AimbotBtn.Font = Enum.Font.SourceSansBold
-AimbotBtn.TextSize = 14
+AimbotBtn.TextSize = 16
 AimbotBtn.Parent = MainFrame
 
 AimbotBtn.MouseButton1Click:Connect(function()
     Settings.Aimbot.Enabled = not Settings.Aimbot.Enabled
-    AimbotBtn.Text = "Aimbot: " .. (Settings.Aimbot.Enabled and "ON" or "OFF")
+    AimbotBtn.Text = "Аим: " .. (Settings.Aimbot.Enabled and "ВКЛ" or "ВЫКЛ")
     AimbotBtn.BackgroundColor3 = Settings.Aimbot.Enabled and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
 end)
 
--- Кнопка ВХ
 local ESPBtn = Instance.new("TextButton")
-ESPBtn.Size = UDim2.new(1, -20, 0, 30)
-ESPBtn.Position = UDim2.new(0, 10, 0, 80)
+ESPBtn.Size = UDim2.new(1, -20, 0, 40)
+ESPBtn.Position = UDim2.new(0, 10, 0, 70)
 ESPBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
-ESPBtn.Text = "WallHack (ESP): ON"
+ESPBtn.Text = "ВХ: ВКЛ"
 ESPBtn.TextColor3 = Color3.new(1, 1, 1)
 ESPBtn.Font = Enum.Font.SourceSansBold
-ESPBtn.TextSize = 14
+ESPBtn.TextSize = 16
 ESPBtn.Parent = MainFrame
 
 ESPBtn.MouseButton1Click:Connect(function()
     Settings.ESP.Enabled = not Settings.ESP.Enabled
-    ESPBtn.Text = "WallHack (ESP): " .. (Settings.ESP.Enabled and "ON" or "OFF")
+    ESPBtn.Text = "ВХ: " .. (Settings.ESP.Enabled and "ВКЛ" or "ВЫКЛ")
     ESPBtn.BackgroundColor3 = Settings.ESP.Enabled and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
 end)
 
--- Ползунок FOV (Радиус аимбота)
-local FOVLabel = Instance.new("TextLabel")
-FOVLabel.Size = UDim2.new(1, -20, 0, 20)
-FOVLabel.Position = UDim2.new(0, 10, 0, 120)
-FOVLabel.BackgroundTransparency = 1
-FOVLabel.Text = "FOV (Радиус): 120"
-FOVLabel.TextColor3 = Color3.new(1, 1, 1)
-FOVLabel.TextXAlignment = Enum.TextXAlignment.Left
-FOVLabel.Font = Enum.Font.SourceSans
-FOVLabel.TextSize = 14
-FOVLabel.Parent = MainFrame
-
-local FOVSlider = Instance.new("TextButton")
-FOVSlider.Size = UDim2.new(1, -20, 0, 10)
-FOVSlider.Position = UDim2.new(0, 10, 0, 145)
-FOVSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-FOVSlider.Text = ""
-FOVSlider.AutoButtonColor = false
-FOVSlider.Parent = MainFrame
-
-local FOVFill = Instance.new("Frame")
-FOVFill.Size = UDim2.new(0.5, 0, 1, 0)
-FOVFill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-FOVFill.BorderSizePixel = 0
-FOVFill.Parent = FOVSlider
-
-local draggingFOV = false
-FOVSlider.MouseButton1Down:Connect(function() draggingFOV = true end)
-UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingFOV = false end end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if draggingFOV and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local mouseX = input.Position.X
-        local sliderAbsPos = FOVSlider.AbsolutePosition.X
-        local sliderSize = FOVSlider.AbsoluteSize.X
-        local percent = math.clamp((mouseX - sliderAbsPos) / sliderSize, 0, 1)
-        FOVFill.Size = UDim2.new(percent, 0, 1, 0)
-        Settings.Aimbot.FOV = math.floor(percent * 300) + 10
-        FOVLabel.Text = "FOV (Радиус): " .. Settings.Aimbot.FOV
-    end
-end)
-
--- Ползунок Smoothness (Плавность)
-local SmoothLabel = Instance.new("TextLabel")
-SmoothLabel.Size = UDim2.new(1, -20, 0, 20)
-SmoothLabel.Position = UDim2.new(0, 10, 0, 170)
-SmoothLabel.BackgroundTransparency = 1
-SmoothLabel.Text = "Плавность: 0.15"
-SmoothLabel.TextColor3 = Color3.new(1, 1, 1)
-SmoothLabel.TextXAlignment = Enum.TextXAlignment.Left
-SmoothLabel.Font = Enum.Font.SourceSans
-SmoothLabel.TextSize = 14
-SmoothLabel.Parent = MainFrame
-
-local SmoothSlider = Instance.new("TextButton")
-SmoothSlider.Size = UDim2.new(1, -20, 0, 10)
-SmoothSlider.Position = UDim2.new(0, 10, 0, 195)
-SmoothSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-SmoothSlider.Text = ""
-SmoothSlider.AutoButtonColor = false
-SmoothSlider.Parent = MainFrame
-
-local SmoothFill = Instance.new("Frame")
-SmoothFill.Size = UDim2.new(0.3, 0, 1, 0)
-SmoothFill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-SmoothFill.BorderSizePixel = 0
-SmoothFill.Parent = SmoothSlider
-
-local draggingSmooth = false
-SmoothSlider.MouseButton1Down:Connect(function() draggingSmooth = true end)
-UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingSmooth = false end end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if draggingSmooth and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local mouseX = input.Position.X
-        local sliderAbsPos = SmoothSlider.AbsolutePosition.X
-        local sliderSize = SmoothSlider.AbsoluteSize.X
-        local percent = math.clamp((mouseX - sliderAbsPos) / sliderSize, 0, 1)
-        SmoothFill.Size = UDim2.new(percent, 0, 1, 0)
-        Settings.Aimbot.Smoothness = 0.05 + (percent * 0.45)
-        SmoothLabel.Text = "Плавность: " .. string.format("%.2f", Settings.Aimbot.Smoothness)
-    end
-end)
-
--- ================= ЛОГИКА AIMBOT (ДЛЯ ТЕЛЕФОНА) =================
-local aiming = false
-
-local function getClosestPlayer()
-    local closest, shortestDist = nil, Settings.Aimbot.FOV
+-- ================= ПОИСК ВСЕХ ЦЕЛЕЙ (ИГРОКИ + НПС) =================
+local function getTargets()
+    local targets = {}
+    
+    -- 1. Добавляем всех живых ИГРОКОВ
     for _, player in pairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character then
-            local hrp = player.Character:FindFirstChild("HumanoidRootPart")
             local hum = player.Character:FindFirstChildOfClass("Humanoid")
-            if hrp and hum and hum.Health > 0 then
-                if Settings.Aimbot.TeamCheck and player.Team == LocalPlayer.Team then continue end
-                local part = player.Character:FindFirstChild(Settings.Aimbot.Part)
-                if not part then continue end
-                local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
-                if onScreen then
-                    local mousePos = UserInputService:GetMouseLocation()
-                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
-                    if dist < shortestDist then
-                        shortestDist = dist
-                        closest = player
-                    end
+            if hum and hum.Health > 0 then
+                table.insert(targets, player.Character)
+            end
+        end
+    end
+    
+    -- 2. Добавляем НПС (ученых, охрану и т.д.)
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj ~= LocalPlayer.Character then
+            -- Проверяем, что это не игрок (у моделей игроков есть владелец)
+            if Players:GetPlayerFromCharacter(obj) == nil then
+                local hum = obj:FindFirstChildOfClass("Humanoid")
+                -- Если у модели есть Humanoid и он жив, или если в названии есть NPC/Scientist
+                local name = obj.Name:lower()
+                local isNPC = string.find(name, "npc") or string.find(name, "scientist") or 
+                              string.find(name, "guard") or string.find(name, "bandit") or 
+                              string.find(name, "enemy") or string.find(name, "bot") or 
+                              string.find(name, "dummy")
+                
+                if (hum and hum.Health > 0) or isNPC then
+                    table.insert(targets, obj)
+                end
+            end
+        end
+    end
+    
+    return targets
+end
+
+-- Находим точку для прицела
+local function getTargetPart(char)
+    return char:FindFirstChild("Head") 
+        or char:FindFirstChild("HumanoidRootPart") 
+        or char:FindFirstChild("Torso") 
+        or char:FindFirstChild("UpperTorso")
+        or (char.PrimaryPart)
+end
+
+local function getClosestTarget()
+    local closest, shortestDist = nil, Settings.Aimbot.FOV
+    for _, char in pairs(getTargets()) do
+        local part = getTargetPart(char)
+        if part then
+            local screenPos, onScreen = Camera:WorldToViewportPoint(part.Position)
+            if onScreen then
+                local mousePos = UserInputService:GetMouseLocation()
+                local dist = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+                if dist < shortestDist then
+                    shortestDist = dist
+                    closest = char
                 end
             end
         end
@@ -191,26 +129,27 @@ local function getClosestPlayer()
     return closest
 end
 
--- Включаем аим при касании экрана (пальцем)
+-- ================= АИМБОТ =================
+local isShooting = false
+
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
-    if input.UserInputType == Enum.UserInputType.Touch and Settings.Aimbot.Enabled then
-        aiming = true
+    if input.UserInputType == Enum.UserInputType.Touch then
+        isShooting = true
     end
 end)
 
--- Выключаем при отрыве пальца
 UserInputService.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch then 
-        aiming = false 
+        isShooting = false 
     end
 end)
 
 RunService.RenderStepped:Connect(function()
-    if aiming and Settings.Aimbot.Enabled then
-        local target = getClosestPlayer()
-        if target and target.Character then
-            local part = target.Character:FindFirstChild(Settings.Aimbot.Part)
+    if isShooting and Settings.Aimbot.Enabled then
+        local target = getClosestTarget()
+        if target then
+            local part = getTargetPart(target)
             if part then
                 local newCF = CFrame.new(Camera.CFrame.Position, part.Position)
                 Camera.CFrame = Camera.CFrame:Lerp(newCF, Settings.Aimbot.Smoothness)
@@ -219,86 +158,91 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ================= ЛОГИКА ESP (ВХ) =================
+-- ================= ВХ (ESP) =================
 local espObjects = {}
 
-local function createESP(player)
-    if player == LocalPlayer then return end
-    espObjects[player] = {
-        box = Drawing.new("Square"),
-        name = Drawing.new("Text"),
-        dist = Drawing.new("Text"),
-        hp = Drawing.new("Square"),
-        tracer = Drawing.new("Line"),
-    }
-    local o = espObjects[player]
-    o.box.Thickness = 1; o.box.Filled = false; o.box.Color = Settings.ESP.Color
-    o.name.Size = 14; o.name.Center = true; o.name.Outline = true; o.name.Color = Color3.new(1,1,1)
-    o.dist.Size = 12; o.dist.Center = true; o.dist.Outline = true; o.dist.Color = Color3.fromRGB(200,200,200)
-    o.hp.Thickness = 1; o.hp.Filled = true
-    o.tracer.Thickness = 1; o.tracer.Color = Settings.ESP.Color
+local function createESP(char)
+    if char == LocalPlayer.Character then return end
+    if espObjects[char] then return end
+
+    local box = Drawing.new("Square")
+    box.Thickness = 1.5
+    box.Filled = false
+    box.Color = Settings.ESP.Color
+    box.Visible = false
+
+    local name = Drawing.new("Text")
+    name.Size = 14
+    name.Center = true
+    name.Outline = true
+    name.Color = Color3.fromRGB(255, 255, 255)
+    name.Visible = false
+
+    espObjects[char] = {box = box, name = name}
 end
 
-local function removeESP(player)
-    if espObjects[player] then
-        for _, obj in pairs(espObjects[player]) do obj:Remove() end
-        espObjects[player] = nil
+local function removeESP(char)
+    if espObjects[char] then
+        espObjects[char].box:Remove()
+        espObjects[char].name:Remove()
+        espObjects[char] = nil
     end
 end
 
-Players.PlayerAdded:Connect(createESP)
-Players.PlayerRemoving:Connect(removeESP)
-for _, p in pairs(Players:GetPlayers()) do createESP(p) end
+-- Инициализация
+for _, child in pairs(workspace:GetDescendants()) do
+    if child:IsA("Model") and Players:GetPlayerFromCharacter(child) == nil then
+        local hum = child:FindFirstChildOfClass("Humanoid")
+        local name = child.Name:lower()
+        if (hum and hum.Health > 0) or string.find(name, "npc") or string.find(name, "scientist") then
+            createESP(child)
+        end
+    end
+end
 
+-- Следим за появлением новых целей
+workspace.DescendantAdded:Connect(function(child)
+    if child:IsA("Model") and Players:GetPlayerFromCharacter(child) == nil then
+        local hum = child:FindFirstChildOfClass("Humanoid")
+        local name = child.Name:lower()
+        if (hum and hum.Health > 0) or string.find(name, "npc") or string.find(name, "scientist") then
+            task.wait(0.5)
+            createESP(child)
+        end
+    end
+end)
+
+workspace.DescendantRemoving:Connect(function(child)
+    if espObjects[child] then
+        removeESP(child)
+    end
+end)
+
+-- Отрисовка ВХ
 RunService.RenderStepped:Connect(function()
-    for player, o in pairs(espObjects) do
-        local char = player.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        local head = char and char:FindFirstChild("Head")
-
-        local show = Settings.ESP.Enabled and hrp and hum and hum.Health > 0
-        if show and Settings.ESP.TeamCheck and player.Team == LocalPlayer.Team then show = false end
-
-        if not show or not head then
-            for _, obj in pairs(o) do obj.Visible = false end
+    for char, o in pairs(espObjects) do
+        local part = getTargetPart(char)
+        
+        if not part or not Settings.ESP.Enabled or not char.Parent then
+            o.box.Visible = false
+            o.name.Visible = false
             continue
         end
 
-        local headPos, onScreen = Camera:WorldToViewportPoint(head.Position + Vector3.new(0,0.5,0))
-        local hrpPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0,3,0))
-        if not onScreen then
-            for _, obj in pairs(o) do obj.Visible = false end
-            continue
+        local pos, onScreen = Camera:WorldToViewportPoint(part.Position)
+        
+        if onScreen then
+            -- Рисуем квадрат вокруг цели
+            o.box.Size = Vector2.new(50, 50) 
+            o.box.Position = Vector2.new(pos.X - 25, pos.Y - 25)
+            o.box.Visible = true
+
+            o.name.Text = char.Name
+            o.name.Position = Vector2.new(pos.X, pos.Y - 35)
+            o.name.Visible = true
+        else
+            o.box.Visible = false
+            o.name.Visible = false
         end
-
-        local top = Vector2.new(headPos.X, headPos.Y)
-        local bottom = Vector2.new(hrpPos.X, hrpPos.Y)
-        local height = math.abs(bottom.Y - top.Y)
-        local width = height / 2
-        local dist = (Camera.CFrame.Position - hrp.Position).Magnitude
-
-        o.box.Size = Vector2.new(width, height)
-        o.box.Position = Vector2.new(top.X - width/2, top.Y)
-        o.box.Visible = true
-
-        o.name.Text = player.Name
-        o.name.Position = Vector2.new(top.X, top.Y - 18)
-        o.name.Visible = true
-
-        o.dist.Text = math.floor(dist) .. "m"
-        o.dist.Position = Vector2.new(top.X, bottom.Y + 4)
-        o.dist.Visible = true
-
-        local hpRatio = hum.Health / hum.MaxHealth
-        local barH = height * hpRatio
-        o.hp.Size = Vector2.new(3, barH)
-        o.hp.Position = Vector2.new(top.X - width/2 - 6, bottom.Y - barH)
-        o.hp.Color = Color3.fromRGB(255*(1-hpRatio), 255*hpRatio, 0)
-        o.hp.Visible = true
-
-        o.tracer.From = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y)
-        o.tracer.To = Vector2.new(top.X, bottom.Y)
-        o.tracer.Visible = true
     end
 end)
